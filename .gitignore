@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+.env
+demo/audio/
+demo/frames/
+demo/*.mp4

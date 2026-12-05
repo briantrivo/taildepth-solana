@@ -1,0 +1,25 @@
+{
+  "name": "taildepth-pro-solana",
+  "version": "1.0.0",
+  "description": "Institutional Solana Long-Tail LP Backtester & Execution Depth Terminal powered by CoinGecko 30-day Pool OHLCV & On-Chain Reserves",
+  "type": "module",
+  "main": "src/server.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "probe": "node scripts/probe_live.mjs"
+  },
+  "keywords": [
+    "solana",
+    "coingecko",
+    "defi",
+    "clmm",
+    "impermanent-loss",
+    "liquidity",
+    "trading"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

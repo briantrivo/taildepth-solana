@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TailDepth Pro — Solana Long-Tail LP Backtester &amp; Execution Depth Terminal</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #080d17;
+      --surface: #0f172a;
+      --surface-2: #152038;
+      --border: #1e293b;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.12);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --rose: #f43f5e;
+      --rose-soft: rgba(244, 63, 94, 0.14);
+      --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --mono: "Cascadia Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 18% 0%, #0f1f38 0%, var(--bg) 52%);
+      color: var(--ink);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+    header {
+      background: rgba(8, 13, 23, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 36px; height: 36px; border-radius: 9px; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+    .brand small { display: block; font-size: 12px; color: var(--muted); }
+    .hdr-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .cg-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--emerald-soft); color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 999px;
+      padding: 6px 12px; font-size: 12px; font-weight: 600; text-decoration: none;
+    }
+    .mode-pill {
+      font-size: 11.5px; color: var(--cyan); background: var(--cyan-soft);
+      border: 1px solid rgba(56, 189, 248, 0.3); padding: 5px 10px; border-radius: 999px; font-weight: 600;
+    }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 18px 22px 48px; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 16px; margin-bottom: 14px;
+    }
+    .chip {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--ink);
+      border-radius: 8px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: 0.15s;
+    }
+    .chip:hover { border-color: var(--cyan); }
+    .chip.active { background: var(--cyan-soft); border-color: var(--cyan); color: var(--cyan); }
+    .chip.emerald.active { background: var(--emerald-soft); border-color: var(--emerald); color: var(--emerald); }
+
+    input, select {
+      background: #0b1222; border: 1px solid var(--border); color: var(--ink);
+      border-radius: 8px; padding: 8px 11px; font-size: 13px; font-family: var(--sans);
+    }
+    input.mono { font-family: var(--mono); font-size: 12px; }
+    input.mint-in { flex: 1; min-width: 260px; }
+    button.btn-primary {
+      background: var(--emerald); border: 1px solid var(--emerald); color: #042f1c;
+      font-weight: 700; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    button.btn-primary:hover { filter: brightness(1.08); }
+    button.btn-sm {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--cyan);
+      font-weight: 600; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 11.5px;
+    }
+    button.btn-sm:hover { border-color: var(--cyan); }
+
+    .params-bar {
+      display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) minmax(0, 0.8fr); gap: 12px;
+      margin-bottom: 14px;
+    }
+    .params-bar > * { min-width: 0; }
+    @media (max-width: 1020px) { .params-bar { grid-template-columns: minmax(0, 1fr); } }
+    .param-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    }
+    .param-lbl {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between;
+    }
+    .row-wrap { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px;
+    }
+    @media (max-width: 1020px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .kpi-grid { grid-template-columns: minmax(0, 1fr); } }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0;
+    }
+    .kpi-title { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin: 6px 0 4px; letter-spacing: -0.5px; font-family: var(--mono); }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .pos { color: var(--emerald); }
+    .neg { color: var(--rose); }
+    .warn { color: var(--amber); }
+
+    .charts-grid {
+      display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 14px; margin-bottom: 14px;
+    }
+    .charts-grid > * { min-width: 0; }
+    @media (max-width: 1040px) { .charts-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px; min-width: 0; overflow: hidden;
+    }
+    .card-hdr {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; }
+    .card-sub { font-size: 12px; color: var(--muted); }
+    svg.chart { width: 100%; height: 265px; display: block; background: #0a101e; border-radius: 10px; border: 1px solid var(--border); }
+
+    .tables-grid {
+      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 14px; margin-bottom: 14px;
+    }
+    .tables-grid > * { min-width: 0; }
+    @media (max-width: 1040px) { .tables-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left; color: var(--muted); font-weight: 700; font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.4px; padding: 8px 8px; border-bottom: 1px solid var(--border);
+    }
+    td { padding: 9px 8px; border-bottom: 1px solid rgba(30, 41, 59, 0.65); vertical-align: middle; }
+    tr.selected-row { background: rgba(16, 185, 129, 0.08); }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .badge.SAFE, .badge.INSTITUTIONAL { background: var(--emerald-soft); color: var(--emerald); }
+    .badge.MODERATE, .badge.FREEZE_AUTHORITY_ACTIVE { background: var(--amber-soft); color: var(--amber); }
+    .badge.THIN_BOOK, .badge.MINT_AUTHORITY_ACTIVE { background: var(--rose-soft); color: var(--rose); }
+    .mono { font-family: var(--mono); }
+
+    footer {
+      margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      font-size: 12px; color: var(--muted);
+    }
+    footer a { color: var(--emerald); font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="./icon.svg" alt="TailDepth Pro" />
+      <div>
+        <h1>TailDepth Pro</h1>
+        <small>Solana Long-Tail CLMM Backtester &amp; Execution Depth Terminal</small>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <a class="cg-pill" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">
+        Solana DEX Pools &amp; 30d OHLCV powered by CoinGecko API
+      </a>
+      <span class="mode-pill" id="dataModePill">Initializing...</span>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- TOKEN DISCOVERY TOOLBAR -->
+    <div class="toolbar">
+      <span style="font-size:12px;color:var(--muted);font-weight:700;">SOLANA TARGET:</span>
+      <button class="chip active" data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" onclick="selectMint('JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', this)">JUP (DeFi)</button>
+      <button class="chip" data-mint="BONK" data-addr="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" onclick="selectMint('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', this)">BONK</button>
+      <button class="chip" data-mint="WIF" data-addr="EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" onclick="selectMint('EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', this)">WIF</button>
+      <button class="chip" data-mint="RAY" data-addr="4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R" onclick="selectMint('4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R', this)">RAY</button>
+      <button class="chip" data-mint="PYTH" data-addr="HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3" onclick="selectMint('HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3', this)">PYTH</button>
+      <input class="mono mint-in" id="customMintInput" value="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" placeholder="Paste any Solana SPL token mint..." />
+      <button class="btn-primary" id="btnAnalyze" onclick="analyzeCustomMint()">Analyze Pool</button>
+    </div>
+
+    <!-- STRATEGY PARAMETER CONTROLS -->
+    <div class="params-bar">
+      <div class="param-box">
+        <div class="param-lbl"><span>1. LP Capital Allocation (USD)</span><span class="mono" id="lblDeposit">$1,000</span></div>
+        <div class="row-wrap">
+          <button class="chip emerald active" onclick="setDeposit(1000, this)">$1,000</button>
+          <button class="chip emerald" onclick="setDeposit(5000, this)">$5,000</button>
+          <button class="chip emerald" onclick="setDeposit(10000, this)">$10,000</button>
+          <button class="chip emerald" onclick="setDeposit(25000, this)">$25,000</button>
+          <input id="depositInput" type="number" min="100" step="500" value="1000" style="width:96px;" onchange="applyDepositInput()" />
+        </div>
+      </div>
+
+      <div class="param-box">
+        <div class="param-lbl"><span>2. CLMM Price Range Band vs Day-0 Entry</span><span class="mono" id="lblBand">-20% / +25%</span></div>
+        <div class="row-wrap">
+          <button class="chip" onclick="setRange(-0.10, 0.12, this)">Tight (-10% / +12%)</button>
+          <button class="chip active" id="btnRangeBal" onclick="setRange(-0.20, 0.25, this)">Balanced (-20% / +25%)</button>
+          <button class="chip" onclick="setRange(-0.35, 0.50, this)">Wide (-35% / +50%)</button>
+          <button class="chip" onclick="setRange(-0.50, 1.00, this)">Tail (-50% / +100%)</button>
+        </div>
+      </div>
+
+      <div class="param-box">
+        <div class="param-lbl"><span>3. Solana Mint Guard</span><span id="rpcSlotBadge" class="mono">Slot ...</span></div>
+        <div id="solanaAuthorityBox" style="font-size:12.5px;color:var(--muted);">Checking Mainnet-Beta...</div>
+      </div>
+    </div>
+
+    <!-- KPI SUMMARY STRIP -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-title">30d Fee Yield &amp; Active Time</div>
+        <div class="kpi-val pos" id="kpiFees">$--</div>
+        <div class="kpi-sub" id="kpiFeesSub">Loading OHLCV replay...</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-title">CLMM + Fees vs HODL</div>
+        <div class="kpi-val" id="kpiClmmVal">$--</div>
+        <div class="kpi-sub" id="kpiVsHodl">--</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-title">Capital Efficiency &amp; Final Mix</div>
+        <div class="kpi-val" id="kpiEfficiency">--x</div>
+        <div class="kpi-sub" id="kpiMixSub">--</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-title">$10K Trade Execution Cost</div>
+        <div class="kpi-val" id="kpiExec10k">--%</div>
+        <div class="kpi-sub" id="kpiExecSub">--</div>
+      </div>
+    </div>
+
+    <!-- DUAL SVG QUANT CHARTS -->
+    <div class="charts-grid">
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title" id="ohlcvChartTitle">30-Day Pool OHLCV Price &amp; CLMM Range Corridor</div>
+            <div class="card-sub">Shaded emerald corridor = active fee range · Red dots = out-of-range days ($0 fee) · Source: CoinGecko API</div>
+          </div>
+          <span class="mono" id="rangeDollarLabel" style="font-size:12px;color:var(--cyan);"></span>
+        </div>
+        <svg class="chart" id="svgOhlcv" viewBox="0 0 700 265" preserveAspectRatio="none"></svg>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title" id="curveTitle">30-Day Equity Replay vs Price Shock Stress Curve</div>
+            <div class="card-sub" id="curveSub">CLMM + Fees vs 50/50 HODL across real 30-day pool volatility</div>
+          </div>
+          <div class="row-wrap">
+            <button class="btn-sm active" id="tabReplay" onclick="setRightChart('replay')">30d Equity</button>
+            <button class="btn-sm" id="tabStress" onclick="setRightChart('stress')">Shock Curve</button>
+          </div>
+        </div>
+        <svg class="chart" id="svgRight" viewBox="0 0 540 265" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+
+    <!-- CROSS-DEX POOLS + EXECUTION SLIPPAGE -->
+    <div class="tables-grid">
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">Cross-DEX Solana Liquidity Leaderboard (CoinGecko Onchain)</div>
+            <div class="card-sub">Compare real reserves, 24h turnover &amp; fee tiers across Meteora, Orca &amp; Raydium — click any row to re-run backtest</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Pool &amp; DEX</th>
+                <th>Fee Tier</th>
+                <th>Reserve USD</th>
+                <th>24h Volume</th>
+                <th>Vol/Liq</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="poolsBody">
+              <tr><td colspan="6" style="color:var(--muted);">Loading Solana pools...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">Order Execution &amp; Slippage Curve</div>
+            <div class="card-sub">CPMM price impact + pool fee bps for selected DEX venue</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order Size</th>
+                <th>Impact</th>
+                <th>Total Cost</th>
+                <th>Book Tier</th>
+              </tr>
+            </thead>
+            <tbody id="slippageBody">
+              <tr><td colspan="4" style="color:var(--muted);">Loading slippage curve...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div>
+        Real-time pool reserves, DEX volumes &amp; 30-day OHLCV candles powered by
+        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> &amp; CoinGecko Onchain API.
+      </div>
+      <div>
+        Authority verification direct via Solana Mainnet-Beta JSON-RPC ·
+        <a href="https://github.com/briantrivo/taildepth-solana" target="_blank" rel="noopener">GitHub Source</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const state = {
+      mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      poolAddress: "",
+      depositUsd: 1000,
+      lowerPct: -0.20,
+      upperPct: 0.25,
+      days: 30,
+      rightTab: "replay",
+      data: null,
+      standalone: false
+    };
+
+    const fmtUsd = (n, decimals = 2) => {
+      if (!Number.isFinite(n)) return "--";
+      return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    };
+
+    // Pure-JS math fallback for GitHub Pages static mode
+    function browserClmmSnap(entryPrice, currentPrice, lowerPrice, upperPrice, depositUsd) {
+      const sp0 = Math.sqrt(entryPrice), spa = Math.sqrt(lowerPrice), spb = Math.sqrt(upperPrice), sp = Math.sqrt(currentPrice);
+      const denom = 2 * sp0 - entryPrice / spb - spa;
+      const L = denom > 0 ? depositUsd / denom : 0;
+      const x0 = L * (1 / sp0 - 1 / spb), y0 = L * (sp0 - spa);
+      const hodl = x0 * currentPrice + y0;
+      let x = 0, y = 0, inRange = false;
+      if (currentPrice <= lowerPrice) x = L * (1 / spa - 1 / spb);
+      else if (currentPrice >= upperPrice) y = L * (spb - spa);
+      else { x = L * (1 / sp - 1 / spb); y = L * (sp - spa); inRange = true; }
+      const lp = x * currentPrice + y;
+      const eff = Math.min(25, 1 / Math.max(0.01, 1 - Math.sqrt(Math.sqrt(lowerPrice / upperPrice))));
+      return {
+        lpValueUsd: lp,
+        hodlValueUsd: hodl,
+        inRange,
+        baseSharePct: lp > 0 ? ((x * currentPrice) / lp) * 100 : 0,
+        quoteSharePct: lp > 0 ? (y / lp) * 100 : 0,
+        capitalEfficiencyMultiplier: Number(eff.toFixed(2))
+      };
+    }
+
+    function browserBacktest(candles, depositUsd, lowerPct, upperPct, feeTierBps, poolReserveUsd) {
+      const entry = candles[0].open || candles[0].close;
+      const lower = entry * (1 + lowerPct);
+      const upper = entry * (1 + upperPct);
+      const share = depositUsd / (Math.max(1000, poolReserveUsd) + depositUsd);
+      let cumFees = 0, inDays = 0, outDays = 0;
+      const series = candles.map((c) => {
+        let frac = 0;
+        if (c.high >= lower && c.low <= upper) {
+          frac = c.high === c.low ? 1 : Math.max(0, Math.min(1, (Math.min(c.high, upper) - Math.max(c.low, lower)) / (c.high - c.low)));
+        }
+        if (frac > 0) inDays++; else outDays++;
+        const dayFee = c.volumeUsd * (feeTierBps / 10000) * share * frac;
+        cumFees += dayFee;
+        const snap = browserClmmSnap(entry, c.close, lower, upper, depositUsd);
+        return {
+          dateIso: c.dateIso,
+          close: c.close,
+          high: c.high,
+          low: c.low,
+          inRangeFraction: frac,
+          clmmLpPlusFeesUsd: Number((snap.lpValueUsd + cumFees).toFixed(2)),
+          hodlValueUsd: Number(snap.hodlValueUsd.toFixed(2))
+        };
+      });
+      const last = candles[candles.length - 1];
+      const finalSnap = browserClmmSnap(entry, last.close, lower, upper, depositUsd);
+      const finalVal = finalSnap.lpValueUsd + cumFees;
+      return {
+        daysEvaluated: candles.length,
+        entryPrice: entry,
+        finalPrice: last.close,
+        lowerPrice: lower,
+        upperPrice: upper,
+        inRangeDays: inDays,
+        outOfRangeDays: outDays,
+        timeInRangePct: Number(((inDays / candles.length) * 100).toFixed(1)),
+        totalFeesUsd: Number(cumFees.toFixed(2)),
+        feeAprPct: Number(((cumFees / depositUsd) * (365 / candles.length) * 100).toFixed(2)),
+        clmmPosition: {
+          ...finalSnap,
+          baseSharePct: Number(finalSnap.baseSharePct.toFixed(1)),
+          quoteSharePct: Number(finalSnap.quoteSharePct.toFixed(1))
+        },
+        clmmFinalValueUsd: Number(finalVal.toFixed(2)),
+        netPnlVsHoldUsd: Number((finalVal - finalSnap.hodlValueUsd).toFixed(2)),
+        netRoiPct: Number((((finalVal - depositUsd) / depositUsd) * 100).toFixed(2)),
+        dailySeries: series
+      };
+    }
+
+    async function fetchStandaloneAnalysis(mint) {
+      const poolsJson = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/tokens/${mint}/pools?page=1`).then((r) => r.json());
+      const pools = (poolsJson.data || []).slice(0, 8).map((raw) => {
+        const a = raw.attributes || {}, d = raw.relationships?.dex?.data?.id || "solana";
+        const name = a.name || "Pool";
+        const pctM = name.match(/(\d+(?:\.\d+)?)\s*%/);
+        const feeBps = pctM ? Math.round(Number(pctM[1]) * 100) : (d.includes("meteora") ? 20 : d.includes("orca") ? 30 : 25);
+        const resUsd = Number(a.reserve_in_usd || 0);
+        const volUsd = Number(a.volume_usd?.h24 || 0);
+        return {
+          poolAddress: a.address,
+          name,
+          dexId: d,
+          feeTierBps: feeBps,
+          priceUsd: Number(a.base_token_price_usd || 0),
+          reserveUsd: resUsd,
+          volume24hUsd: volUsd,
+          volumeToReserveRatio: resUsd > 0 ? Number((volUsd / resUsd).toFixed(2)) : 0
+        };
+      }).filter((p) => p.reserveUsd > 0).sort((a, b) => b.reserveUsd - a.reserveUsd);
+
+      const selectedPool = pools.find((p) => p.poolAddress === state.poolAddress) || pools[0];
+      const ohlcvJson = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${selectedPool.poolAddress}/ohlcv/day?aggregate=1&limit=${state.days}&currency=usd`).then((r) => r.json());
+      const candles = (ohlcvJson?.data?.attributes?.ohlcv_list || []).map((r) => ({
+        timestampSec: Number(r[0]),
+        dateIso: new Date(Number(r[0]) * 1000).toISOString().slice(0, 10),
+        open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4]), volumeUsd: Number(r[5] || 0)
+      })).sort((a, b) => a.timestampSec - b.timestampSec);
+
+      const backtest = browserBacktest(candles, state.depositUsd, state.lowerPct, state.upperPct, selectedPool.feeTierBps, selectedPool.reserveUsd);
+      const slippageCurve = [250, 1000, 2500, 5000, 10000, 25000].map((sz) => {
+        const imp = (sz / (selectedPool.reserveUsd / 2 + sz)) * 100;
+        const tot = imp + selectedPool.feeTierBps / 100;
+        return {
+          tradeSizeUsd: sz,
+          priceImpactPct: Number(imp.toFixed(4)),
+          totalExecutionCostPct: Number(tot.toFixed(4)),
+          executionCostUsd: Number(((sz * tot) / 100).toFixed(2)),
+          tier: imp < 0.5 ? "INSTITUTIONAL" : imp < 2 ? "MODERATE" : "THIN_BOOK"
+        };
+      });
+      const stressScenarios = [-0.5, -0.3, -0.15, 0, 0.25, 0.5, 1.0].map((sh) => {
+        const snap = browserClmmSnap(backtest.entryPrice, backtest.entryPrice * (1 + sh), backtest.lowerPrice, backtest.upperPrice, state.depositUsd);
+        return {
+          shockPct: Math.round(sh * 100),
+          inRange: snap.inRange,
+          clmmLpPlusFeesUsd: Number((snap.lpValueUsd + backtest.totalFeesUsd).toFixed(2)),
+          hodlValueUsd: Number(snap.hodlValueUsd.toFixed(2))
+        };
+      });
+
+      let solana = { rpcReachable: false, safetyVerdict: "CORS_BROWSER_MODE", mintRevoked: null, freezeRevoked: null, slot: "--" };
+      try {
+        const rpcRes = await fetch("https://api.mainnet-beta.solana.com", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [mint, { encoding: "jsonParsed" }] })
+        }).then((r) => r.json());
+        const info = rpcRes?.result?.value?.data?.parsed?.info || {};
+        if (rpcRes?.result) {
+          const mr = (info.mintAuthority ?? null) === null;
+          const fr = (info.freezeAuthority ?? null) === null;
+          solana = {
+            rpcReachable: true,
+            mintRevoked: mr,
+            freezeRevoked: fr,
+            safetyVerdict: mr && fr ? "IMMUTABLE_SAFE" : (!mr ? "MINT_AUTHORITY_ACTIVE" : "FREEZE_AUTHORITY_ACTIVE"),
+            slot: rpcRes.result?.context?.slot || "live"
+          };
+        }
+      } catch {}
+
+      return { mint, selectedPool, pools, backtest, slippageCurve, stressScenarios, solana };
+    }
+
+    async function loadAnalysis() {
+      document.getElementById("kpiFeesSub").textContent = "Fetching CoinGecko pools & 30d OHLCV...";
+      try {
+        let data;
+        if (!state.standalone) {
+          try {
+            const qs = new URLSearchParams({
+              days: String(state.days),
+              deposit: String(state.depositUsd),
+              lowerPct: String(state.lowerPct),
+              upperPct: String(state.upperPct),
+              pool: state.poolAddress
+            });
+            const r = await fetch(`/api/analyze/${encodeURIComponent(state.mint)}?${qs}`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            data = await r.json();
+            document.getElementById("dataModePill").textContent = "Live Local Node + CoinGecko + Solana RPC";
+          } catch {
+            state.standalone = true;
+          }
+        }
+        if (state.standalone) {
+          data = await fetchStandaloneAnalysis(state.mint);
+          document.getElementById("dataModePill").textContent = "Live Browser CoinGecko API + Solana RPC";
+        }
+        state.data = data;
+        if (data.selectedPool) state.poolAddress = data.selectedPool.poolAddress;
+        renderDashboard(data);
+      } catch (err) {
+        document.getElementById("kpiFeesSub").textContent = "Error: " + (err.message || err);
+      }
+    }
+
+    function renderDashboard(d) {
+      const bt = d.backtest;
+      const pool = d.selectedPool;
+      const sol = d.solana || {};
+
+      // Solana Authority Box
+      document.getElementById("rpcSlotBadge").textContent = sol.slot ? `Slot #${sol.slot}` : "Mainnet-Beta";
+      const badgeCls = sol.safetyVerdict === "IMMUTABLE_SAFE" ? "SAFE" : "MINT_AUTHORITY_ACTIVE";
+      document.getElementById("solanaAuthorityBox").innerHTML =
+        `<span class="badge ${badgeCls}">${sol.safetyVerdict || "CHECKED"}</span> ` +
+        `<span style="margin-left:6px;color:var(--ink);">Mint: ${sol.mintRevoked ? "Revoked" : "Active/Unverified"} · Freeze: ${sol.freezeRevoked ? "Revoked" : "Active"}</span>`;
+
+      // KPI Strip
+      if (bt) {
+        document.getElementById("kpiFees").textContent = `${fmtUsd(bt.totalFeesUsd)} (${bt.feeAprPct}% APR)`;
+        document.getElementById("kpiFeesSub").textContent = `${bt.inRangeDays}/${bt.daysEvaluated} days active (${bt.timeInRangePct}% in range)`;
+
+        const delta = bt.netPnlVsHoldUsd;
+        const clmmEl = document.getElementById("kpiClmmVal");
+        clmmEl.textContent = fmtUsd(bt.clmmFinalValueUsd);
+        clmmEl.className = "kpi-val " + (delta >= 0 ? "pos" : "warn");
+        document.getElementById("kpiVsHodl").innerHTML =
+          `vs HODL ${fmtUsd(bt.clmmPosition.hodlValueUsd)} (<span class="${delta >= 0 ? "pos" : "neg"}">${delta >= 0 ? "+" : ""}${fmtUsd(delta)}</span>)`;
+
+        document.getElementById("kpiEfficiency").textContent = `${bt.clmmPosition.capitalEfficiencyMultiplier}x vs V2`;
+        document.getElementById("kpiMixSub").textContent =
+          `Current Mix: ${bt.clmmPosition.baseSharePct}% Base / ${bt.clmmPosition.quoteSharePct}% Quote`;
+
+        document.getElementById("rangeDollarLabel").textContent =
+          `Active Band: $${bt.lowerPrice.toPrecision(4)} – $${bt.upperPrice.toPrecision(4)}`;
+        document.getElementById("ohlcvChartTitle").textContent =
+          `${pool.name} (${pool.dexId}) — 30-Day OHLCV & CLMM Active Corridor`;
+      }
+
+      const exec10k = (d.slippageCurve || []).find((s) => s.tradeSizeUsd === 10000);
+      if (exec10k) {
+        document.getElementById("kpiExec10k").textContent = `${exec10k.totalExecutionCostPct}%`;
+        document.getElementById("kpiExecSub").textContent =
+          `Impact ${exec10k.priceImpactPct}% + ${pool.feeTierBps}bps fee (${fmtUsd(exec10k.executionCostUsd)} cost)`;
+      }
+
+      // Render OHLCV Chart
+      if (bt && bt.dailySeries?.length) renderOhlcvSvg(bt);
+      renderRightSvg(d);
+
+      // Cross-DEX Pools Table
+      const pBody = document.getElementById("poolsBody");
+      pBody.innerHTML = (d.pools || []).map((p) => {
+        const isSel = p.poolAddress === pool.poolAddress;
+        return `<tr class="${isSel ? "selected-row" : ""}">
+          <td><strong>${p.name}</strong><br><small style="color:var(--muted);">${p.dexId}</small></td>
+          <td class="mono">${p.feeTierBps} bps</td>
+          <td class="mono">${fmtUsd(p.reserveUsd, 0)}</td>
+          <td class="mono">${fmtUsd(p.volume24hUsd, 0)}</td>
+          <td class="mono">${p.volumeToReserveRatio}x</td>
+          <td><button class="btn-sm" onclick="switchPool('${p.poolAddress}')">${isSel ? "Active" : "Backtest"}</button></td>
+        </tr>`;
+      }).join("");
+
+      // Slippage Table
+      const sBody = document.getElementById("slippageBody");
+      sBody.innerHTML = (d.slippageCurve || []).map((s) => `
+        <tr>
+          <td class="mono"><strong>${fmtUsd(s.tradeSizeUsd, 0)}</strong></td>
+          <td class="mono">${s.priceImpactPct}%</td>
+          <td class="mono">${s.totalExecutionCostPct}% (${fmtUsd(s.executionCostUsd)})</td>
+          <td><span class="badge ${s.tier}">${s.tier}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderOhlcvSvg(bt) {
+      const svg = document.getElementById("svgOhlcv");
+      const W = 700, H = 265, padL = 56, padR = 16, padT = 18, padB = 26;
+      const series = bt.dailySeries;
+      const prices = series.flatMap((c) => [c.high, c.low]);
+      prices.push(bt.lowerPrice, bt.upperPrice);
+      const minP = Math.min(...prices) * 0.96;
+      const maxP = Math.max(...prices) * 1.04;
+      const yOf = (val) => padT + ((maxP - val) / Math.max(1e-9, maxP - minP)) * (H - padT - padB);
+      const xOf = (idx) => padL + (idx / Math.max(1, series.length - 1)) * (W - padL - padR);
+
+      const yHighBand = yOf(bt.upperPrice);
+      const yLowBand = yOf(bt.lowerPrice);
+      const yEntry = yOf(bt.entryPrice);
+
+      let out = "";
+      // Grid lines
+      for (let g = 0; g <= 4; g++) {
+        const val = minP + (g / 4) * (maxP - minP);
+        const y = yOf(val);
+        out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-width="1"/>`;
+        out += `<text x="6" y="${y + 4}" fill="#64748b" font-size="10.5" font-family="Cascadia Code, monospace">$${val.toPrecision(4)}</text>`;
+      }
+
+      // Shaded CLMM range band
+      out += `<rect x="${padL}" y="${yHighBand}" width="${W - padL - padR}" height="${Math.max(2, yLowBand - yHighBand)}" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.45)" stroke-dasharray="4 3"/>`;
+      out += `<line x1="${padL}" y1="${yEntry}" x2="${W - padR}" y2="${yEntry}" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+
+      // High-Low Wicks
+      series.forEach((c, idx) => {
+        const x = xOf(idx);
+        const yh = yOf(c.high), yl = yOf(c.low);
+        const col = c.inRangeFraction > 0 ? "#475569" : "#f43f5e";
+        out += `<line x1="${x}" y1="${yh}" x2="${x}" y2="${yl}" stroke="${col}" stroke-width="2" opacity="0.7"/>`;
+      });
+
+      // Close price polyline
+      const pts = series.map((c, idx) => `${xOf(idx).toFixed(1)},${yOf(c.close).toFixed(1)}`).join(" ");
+      out += `<polyline fill="none" stroke="#f8fafc" stroke-width="2.4" points="${pts}"/>`;
+
+      // Out-of-range markers
+      series.forEach((c, idx) => {
+        const x = xOf(idx), y = yOf(c.close);
+        if (c.inRangeFraction === 0) {
+          out += `<circle cx="${x}" cy="${y}" r="4.2" fill="#f43f5e" stroke="#080d17" stroke-width="1.2"/>`;
+        } else if (idx === series.length - 1 || idx === 0) {
+          out += `<circle cx="${x}" cy="${y}" r="4" fill="#10b981"/>`;
+        }
+      });
+
+      // X labels
+      out += `<text x="${padL}" y="${H - 7}" fill="#64748b" font-size="10.5" font-family="Cascadia Code, monospace">${series[0].dateIso}</text>`;
+      out += `<text x="${W - 86}" y="${H - 7}" fill="#64748b" font-size="10.5" font-family="Cascadia Code, monospace">${series[series.length - 1].dateIso}</text>`;
+      svg.innerHTML = out;
+    }
+
+    function renderRightSvg(d) {
+      const svg = document.getElementById("svgRight");
+      const W = 540, H = 265, padL = 56, padR = 16, padT = 24, padB = 28;
+      if (state.rightTab === "replay" && d.backtest) {
+        document.getElementById("curveTitle").textContent = "30-Day Cumulative Equity: CLMM + Fees vs HODL";
+        document.getElementById("curveSub").textContent = "Green = CLMM Position + Accrued Fees · Cyan Dashed = Pure 50/50 HODL";
+        const s = d.backtest.dailySeries;
+        const vals = s.flatMap((x) => [x.clmmLpPlusFeesUsd, x.hodlValueUsd]);
+        const minV = Math.min(...vals) * 0.96, maxV = Math.max(...vals) * 1.04;
+        const yOf = (v) => padT + ((maxV - v) / Math.max(1e-6, maxV - minV)) * (H - padT - padB);
+        const xOf = (i) => padL + (i / Math.max(1, s.length - 1)) * (W - padL - padR);
+        let out = "";
+        for (let g = 0; g <= 4; g++) {
+          const v = minV + (g / 4) * (maxV - minV), y = yOf(v);
+          out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b"/>`;
+          out += `<text x="6" y="${y + 4}" fill="#64748b" font-size="10.5" font-family="Cascadia Code, monospace">$${Math.round(v)}</text>`;
+        }
+        const hodlPts = s.map((r, i) => `${xOf(i).toFixed(1)},${yOf(r.hodlValueUsd).toFixed(1)}`).join(" ");
+        const clmmPts = s.map((r, i) => `${xOf(i).toFixed(1)},${yOf(r.clmmLpPlusFeesUsd).toFixed(1)}`).join(" ");
+        out += `<polyline fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 4" points="${hodlPts}"/>`;
+        out += `<polyline fill="none" stroke="#10b981" stroke-width="2.8" points="${clmmPts}"/>`;
+        out += `<text x="${padL}" y="15" fill="#10b981" font-size="11" font-weight="700">● CLMM+Fees: ${fmtUsd(d.backtest.clmmFinalValueUsd)}</text>`;
+        out += `<text x="${padL + 185}" y="15" fill="#38bdf8" font-size="11" font-weight="700">--- HODL: ${fmtUsd(d.backtest.clmmPosition.hodlValueUsd)}</text>`;
+        svg.innerHTML = out;
+      } else if (d.stressScenarios?.length) {
+        document.getElementById("curveTitle").textContent = "Price Shock Stress Test (-50% to +100% Move)";
+        document.getElementById("curveSub").textContent = "Projected CLMM + Fees vs HODL under asymmetric token price shocks";
+        const sc = d.stressScenarios;
+        const vals = sc.flatMap((x) => [x.clmmLpPlusFeesUsd, x.hodlValueUsd]);
+        const minV = Math.min(...vals) * 0.95, maxV = Math.max(...vals) * 1.05;
+        const yOf = (v) => padT + ((maxV - v) / Math.max(1e-6, maxV - minV)) * (H - padT - padB);
+        const xOf = (i) => padL + (i / Math.max(1, sc.length - 1)) * (W - padL - padR);
+        let out = "";
+        for (let g = 0; g <= 4; g++) {
+          const v = minV + (g / 4) * (maxV - minV), y = yOf(v);
+          out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b"/>`;
+          out += `<text x="6" y="${y + 4}" fill="#64748b" font-size="10.5" font-family="Cascadia Code, monospace">$${Math.round(v)}</text>`;
+        }
+        const hodlPts = sc.map((r, i) => `${xOf(i).toFixed(1)},${yOf(r.hodlValueUsd).toFixed(1)}`).join(" ");
+        const clmmPts = sc.map((r, i) => `${xOf(i).toFixed(1)},${yOf(r.clmmLpPlusFeesUsd).toFixed(1)}`).join(" ");
+        out += `<polyline fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 4" points="${hodlPts}"/>`;
+        out += `<polyline fill="none" stroke="#f59e0b" stroke-width="2.8" points="${clmmPts}"/>`;
+        sc.forEach((r, i) => {
+          const x = xOf(i), y = yOf(r.clmmLpPlusFeesUsd);
+          out += `<circle cx="${x}" cy="${y}" r="4.5" fill="${r.inRange ? "#10b981" : "#f43f5e"}"/>`;
+          out += `<text x="${x - 14}" y="${H - 8}" fill="#94a3b8" font-size="10.5" font-family="Cascadia Code, monospace">${r.shockPct > 0 ? "+" : ""}${r.shockPct}%</text>`;
+        });
+        svg.innerHTML = out;
+      }
+    }
+
+    function setRightChart(tab) {
+      state.rightTab = tab;
+      document.getElementById("tabReplay").classList.toggle("active", tab === "replay");
+      document.getElementById("tabStress").classList.toggle("active", tab === "stress");
+      if (state.data) renderRightSvg(state.data);
+    }
+
+    function selectMint(mint, btn) {
+      state.mint = mint;
+      state.poolAddress = "";
+      document.getElementById("customMintInput").value = mint;
+      document.querySelectorAll(".toolbar .chip").forEach((c) => c.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      loadAnalysis();
+    }
+
+    function analyzeCustomMint() {
+      const m = document.getElementById("customMintInput").value.trim();
+      if (!m) return;
+      state.mint = m;
+      state.poolAddress = "";
+      document.querySelectorAll(".toolbar .chip").forEach((c) => c.classList.remove("active"));
+      loadAnalysis();
+    }
+
+    function switchPool(poolAddr) {
+      state.poolAddress = poolAddr;
+      loadAnalysis();
+    }
+
+    function setDeposit(val, btn) {
+      state.depositUsd = val;
+      document.getElementById("depositInput").value = val;
+      document.getElementById("lblDeposit").textContent = fmtUsd(val, 0);
+      btn.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      loadAnalysis();
+    }
+
+    function applyDepositInput() {
+      const val = Math.max(100, Number(document.getElementById("depositInput").value) || 1000);
+      state.depositUsd = val;
+      document.getElementById("lblDeposit").textContent = fmtUsd(val, 0);
+      loadAnalysis();
+    }
+
+    function setRange(low, high, btn) {
+      state.lowerPct = low;
+      state.upperPct = high;
+      document.getElementById("lblBand").textContent = `${Math.round(low * 100)}% / +${Math.round(high * 100)}%`;
+      btn.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      loadAnalysis();
+    }
+
+    loadAnalysis();
+  </script>
+</body>
+</html>
