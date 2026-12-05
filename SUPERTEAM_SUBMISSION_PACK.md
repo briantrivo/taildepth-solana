@@ -1,6 +1,6 @@
 # Superteam Earn Submission Pack — TailDepth Pro (Trading & Financial Markets Track)
 
-- **Bounty Listing:** `https://superteam.fun/earn/listing/long-tail-trading-and-markets-with-coingecko-data` (Trading & Financial Markets Track)
+- **Bounty Listing:** `https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data` (Trading & Financial Markets Track)
 - **Project Name:** TailDepth Pro — Solana Long-Tail CLMM Backtester & Execution Depth Terminal
 - **One-Line Tagline:** Backtest concentrated LP strategies on real CoinGecko 30-day pool OHLCV candles, compare cross-DEX slippage curves, and audit Solana mint authorities in real time.
 - **GitHub Repository:** `https://github.com/briantrivo/taildepth-solana`

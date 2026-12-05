@@ -11,7 +11,7 @@
 
 ![JUP 30d CLMM Backtest](screenshots/01_jup_clmm_backtest.png)
 ![BONK Price Shock Stress Curve](screenshots/02_bonk_stress_curve.png)
-![WIF Cross-DEX Pool Leaderboard](screenshots/03_wif_cross_dex_depth.png)
+![BONK Cross-DEX Pool Leaderboard & Execution Slippage Curve](screenshots/03_wif_cross_dex_depth.png)
 ![$10K Tight Range & Solana Authority Guard](screenshots/04_tight_range_10k_size.png)
 
 ---
